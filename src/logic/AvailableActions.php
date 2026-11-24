@@ -57,8 +57,8 @@ class AvailableActions
 
         $allowedActions = array_intersect($statusActions, $roleActions);
 
-        $allowedActions = array_filter($allowedActions, function ($action) use ($rightRestrictions, $id) {
-            return $rightRestrictions[$action]($id);
+        $allowedActions = array_filter($allowedActions, function ($action) use ($id) {
+            return $action::checkRights($id, $this->performerId,  $this->clientId);
         });
 
         return array_values($allowedActions);
@@ -98,8 +98,8 @@ class AvailableActions
     private function roleAllowedActions()
     {
         $map = [
-            self::ROLE_CLIENT => [self::ACTION_CANCEL, self::ACTION_COMPLETE],
-            self::ROLE_PERFORMER => [self::ACTION_RESPONSE, self::ACTION_DENY]
+            self::ROLE_CLIENT => [CanselAction::class, CompleteAction::class],
+            self::ROLE_PERFORMER => [ResponseAction::class, DenyAction::class]
         ];
 
         return $map;
@@ -114,8 +114,8 @@ class AvailableActions
         $map = [
             self::STATUS_CANCEL => [],
             self::STATUS_COMPLETE => [],
-            self::STATUS_IN_PROGRESS => [self::ACTION_DENY, self::ACTION_COMPLETE],
-            self::STATUS_NEW => [self::ACTION_CANCEL, self::ACTION_RESPONSE],
+            self::STATUS_IN_PROGRESS => [DenyAction::class, CompleteAction::class],
+            self::STATUS_NEW => [CanselAction::class, ResponseAction::class],
             self::STATUS_EXPIRED => []
         ];
 
