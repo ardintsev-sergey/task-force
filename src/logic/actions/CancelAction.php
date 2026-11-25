@@ -1,21 +1,21 @@
 <?php
 
-namespace taskforce\lodic\actions;
+namespace taskforce\logic\actions;
 
 class CancelAction extends AbstractAction
 {
-  public static function getLabel()
-  {
-    return 'Отменить';
-  }
+    public function getLabel(): string
+    {
+        return 'Отменить';
+    }
 
-  public static function getInternalName()
-  {
-    return 'act_cancel';
-  }
+    public function getInternalName(): string
+    {
+        return 'act_cancel';
+    }
 
-  public static function checkRights($userId, $performerId, $clientId)
-  {
-    return $userId == $clientId;
-  }
+    public function checkRights(?int $performerId, int $clientId, int $userId): bool
+    {
+        return $userId === $clientId;
+    }
 }

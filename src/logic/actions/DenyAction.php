@@ -1,21 +1,21 @@
 <?php
 
-namespace taskforce\lodic\actions;
+namespace taskforce\logic\actions;
 
 class DenyAction extends AbstractAction
 {
-  public static function getLabel()
-  {
-    return 'Отвергнуть';
-  }
+    public function getLabel(): string
+    {
+        return 'Отказаться';
+    }
 
-  public static function getInternalName()
-  {
-    return 'act_deny';
-  }
+    public function getInternalName(): string
+    {
+        return 'act_deny';
+    }
 
-  public static function checkRights($userId, $performerId, $clientId)
-  {
-    return $userId == $clientId;
-  }
+    public function checkRights(?int $performerId, int $clientId, int $userId): bool
+    {
+        return $userId === $performerId;
+    }
 }

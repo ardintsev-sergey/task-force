@@ -1,21 +1,21 @@
 <?php
 
-namespace taskforce\lodic\actions;
+namespace taskforce\logic\actions;
 
 class ResponseAction extends AbstractAction
 {
-  public static function getLabel()
-  {
-    return 'Подтвердить';
-  }
+    public function getLabel(): string
+    {
+        return 'Откликнуться';
+    }
 
-  public static function getInternalName()
-  {
-    return 'act_response';
-  }
+    public function getInternalName(): string
+    {
+        return 'act_response';
+    }
 
-  public static function checkRights($userId, $performerId, $clientId)
-  {
-    return $userId == $clientId;
-  }
+    public function checkRights(?int $performerId, int $clientId, int $userId): bool
+    {
+        return $userId !== $clientId;
+    }
 }

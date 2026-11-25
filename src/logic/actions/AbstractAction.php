@@ -1,12 +1,12 @@
 <?php
 
-namespace taskforce\lodic\actions;
+namespace taskforce\logic\actions;
 
 abstract class AbstractAction
 {
-  abstract public static function getLabel();
+    abstract public function getLabel(): string;
 
-  abstract public static function getInternalName();
+    abstract public function getInternalName(): string;
 
-  abstract public static function checkRights($userId, $performerId, $clientId);
+    abstract public function checkRights(?int $performerId, int $clientId, int $userId): bool;
 }

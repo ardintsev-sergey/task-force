@@ -3,160 +3,53 @@
 namespace taskforce\logic;
 
 use DateTime;
+use taskforce\logic\actions\AbstractAction;
 
 class AvailableActions
 {
-    const STATUS_NEW = 'new';
-    const STATUS_IN_PROGRESS = 'proceed';
-    const STATUS_CANCEL = 'cancel';
-    const STATUS_COMPLETE = 'complete';
-    const STATUS_EXPIRED = 'expired';
+    public const STATUS_NEW = Task::STATUS_NEW;
+    public const STATUS_IN_PROGRESS = Task::STATUS_IN_PROGRESS;
+    public const STATUS_CANCEL = Task::STATUS_CANCEL;
+    public const STATUS_COMPLETE = Task::STATUS_COMPLETE;
+    public const STATUS_EXPIRED = Task::STATUS_EXPIRED;
 
-    const ACTION_RESPONSE = 'act_response';
-    const ACTION_CANCEL = 'act_cancel';
-    const ACTION_DENY = 'act_deny';
-    const ACTION_COMPLETE = 'act_complete';
+    public const ROLE_PERFORMER = 'performer';
+    public const ROLE_CLIENT = 'customer';
 
-    const ROLE_PERFORMER = 'performer';
-    const ROLE_CLIENT = 'customer';
+    private Task $task;
+    private ?DateTime $finishDate = null;
 
-    private $performerId = null;
-    private $clientId = null;
-
-    private $status = null;
-    private $finishDate = null;
-
-    /**
-     * AvailableActionsStrategy constructor.
-     * @param string $status
-     * @param int $performerId
-     * @param int $clientId
-     */
     public function __construct(string $status, ?int $performerId, int $clientId)
     {
-        $this->setStatus($status);
-
-        $this->performerId = $performerId;
-        $this->clientId = $clientId;
+        $this->task = new Task($status, $performerId, $clientId);
     }
 
-    public function setFinishDate(DateTime $dt)
+    public function setFinishDate(DateTime $dt): void
     {
-        $curDate = new DateTime();
-
-        if ($dt > $curDate) {
+        if ($dt > new DateTime()) {
             $this->finishDate = $dt;
         }
     }
 
-    public function getAvailableActions(string $role, int $id)
+    /** @return list<AbstractAction> */
+    public function getAvailableActions(string $role, int $id): array
     {
-        $statusActions = $this->statusAllowedActions()[$this->status];
-        $roleActions = $this->roleAllowedActions()[$role];
-        $rightRestrictions = $this->getRightsPairs();
-
-        $allowedActions = array_intersect($statusActions, $roleActions);
-
-        $allowedActions = array_filter($allowedActions, function ($action) use ($id) {
-            return $action::checkRights($id, $this->performerId,  $this->clientId);
-        });
-
-        return array_values($allowedActions);
-    }
-
-    public function getNextStatus(string $action)
-    {
-        $map = [
-            self::ACTION_COMPLETE => self::STATUS_COMPLETE,
-            self::ACTION_CANCEL => self::STATUS_CANCEL,
-            self::ACTION_DENY => self::STATUS_CANCEL,
-            self::ACTION_RESPONSE => null
-        ];
-
-        return $map[$action];
-    }
-
-    public function setStatus(string $status)
-    {
-        $availableStatuses = [
-            self::STATUS_NEW,
-            self::STATUS_IN_PROGRESS,
-            self::STATUS_CANCEL,
-            self::STATUS_COMPLETE,
-            self::STATUS_EXPIRED
-        ];
-
-        if (in_array($status, $availableStatuses)) {
-            $this->status = $status;
+        if (!in_array($role, [self::ROLE_CLIENT, self::ROLE_PERFORMER], true)) {
+            throw new \InvalidArgumentException('Неизвестная роль пользователя');
         }
+
+        return $this->task->getAvailableActions($this->task->getStatus(), $id, $role === self::ROLE_PERFORMER);
     }
 
-    /**
-     * Возвращает действия, доступные для каждой роли
-     * @return array
-     */
-    private function roleAllowedActions()
+    public function getNextStatus(AbstractAction|string $action): ?string
     {
-        $map = [
-            self::ROLE_CLIENT => [CanselAction::class, CompleteAction::class],
-            self::ROLE_PERFORMER => [ResponseAction::class, DenyAction::class]
-        ];
-
-        return $map;
+        return $this->task->getNextStatus($action);
     }
 
-    /**
-     * Возвращает действия, доступные для каждого статуса
-     * @return array
-     */
-    private function statusAllowedActions()
+    public function setStatus(string $status): void
     {
-        $map = [
-            self::STATUS_CANCEL => [],
-            self::STATUS_COMPLETE => [],
-            self::STATUS_IN_PROGRESS => [DenyAction::class, CompleteAction::class],
-            self::STATUS_NEW => [CanselAction::class, ResponseAction::class],
-            self::STATUS_EXPIRED => []
-        ];
-
-        return $map;
-    }
-
-    /**
-     * Проверяет доступность каждого действия для пользователя
-     * @return array
-     */
-    private function getRightsPairs()
-    {
-        $map = [
-            self::ACTION_RESPONSE => function ($id) {
-                return $id !== $this->performerId;
-            },
-            self::ACTION_DENY => function ($id) {
-                return $id == $this->performerId;
-            },
-            self::ACTION_CANCEL => function ($id) {
-                return $id == $this->clientId;
-            },
-            self::ACTION_COMPLETE => function ($id) {
-                return $id == $this->clientId;
-            }
-        ];
-
-        return $map;
-    }
-
-
-    private function getStatusMap()
-    {
-        $map = [
-            self::STATUS_NEW => [self::STATUS_EXPIRED, self::STATUS_CANCEL],
-            self::STATUS_IN_PROGRESS => [self::STATUS_CANCEL, self::STATUS_COMPLETE],
-            self::STATUS_CANCEL => [],
-            self::STATUS_COMPLETE => [],
-            self::STATUS_EXPIRED => [self::STATUS_CANCEL]
-        ];
-
-        return $map;
+        if (array_key_exists($status, $this->task->getStatusMap())) {
+            $this->task = new Task($status, $this->task->getPerformerId(), $this->task->getClientId());
+        }
     }
 }

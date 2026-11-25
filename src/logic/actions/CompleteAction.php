@@ -1,21 +1,21 @@
 <?php
 
-namespace taskforce\lodic\actions;
+namespace taskforce\logic\actions;
 
 class CompleteAction extends AbstractAction
 {
-  public static function getLabel()
-  {
-    return 'Завершить';
-  }
+    public function getLabel(): string
+    {
+        return 'Завершить';
+    }
 
-  public static function getInternalName()
-  {
-    return 'act_complete';
-  }
+    public function getInternalName(): string
+    {
+        return 'act_complete';
+    }
 
-  public static function checkRights($userId, $performerId, $clientId)
-  {
-    return $performerId == $userId;
-  }
+    public function checkRights(?int $performerId, int $clientId, int $userId): bool
+    {
+        return $userId === $performerId;
+    }
 }

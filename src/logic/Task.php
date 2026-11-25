@@ -2,6 +2,12 @@
 
 namespace taskforce\logic;
 
+use taskforce\logic\actions\AbstractAction;
+use taskforce\logic\actions\CancelAction;
+use taskforce\logic\actions\CompleteAction;
+use taskforce\logic\actions\DenyAction;
+use taskforce\logic\actions\ResponseAction;
+
 class Task
 {
     public const STATUS_NEW = 'new';
@@ -9,11 +15,6 @@ class Task
     public const STATUS_CANCEL = 'cancel';
     public const STATUS_COMPLETE = 'complete';
     public const STATUS_EXPIRED = 'expired';
-
-    public const ACTION_RESPONSE = 'action_response';
-    public const ACTION_CANCEL = 'action_cancel';
-    public const ACTION_DENY = 'action_deny';
-    public const ACTION_COMPLETE = 'action_complete';
 
     private string $status;
     private ?int $performerId;
@@ -43,45 +44,60 @@ class Task
 
     public function getActionMap(): array
     {
-        return [
-            self::ACTION_RESPONSE => 'Откликнуться',
-            self::ACTION_CANCEL => 'Отменить',
-            self::ACTION_DENY => 'Отказаться',
-            self::ACTION_COMPLETE => 'Завершить',
-        ];
-    }
-
-    public function getNextStatus(string $action): ?string
-    {
-        $map = [
-            self::ACTION_COMPLETE => self::STATUS_COMPLETE,
-            self::ACTION_CANCEL => self::STATUS_CANCEL,
-            self::ACTION_DENY => self::STATUS_CANCEL,
-            self::ACTION_RESPONSE => null,
-        ];
-
-        if (!array_key_exists($action, $map)) {
-            throw new \InvalidArgumentException('Неизвестное действие');
+        $map = [];
+        foreach ($this->getActionDefinitions() as [$action]) {
+            $map[$action->getInternalName()] = $action->getLabel();
         }
 
-        return $map[$action];
+        return $map;
     }
 
-    public function getAvailableActions(string $status): array
+    public function getNextStatus(AbstractAction|string $action): ?string
     {
-        $map = [
-            self::STATUS_NEW => [self::ACTION_CANCEL, self::ACTION_RESPONSE],
-            self::STATUS_IN_PROGRESS => [self::ACTION_DENY, self::ACTION_COMPLETE],
-            self::STATUS_CANCEL => [],
-            self::STATUS_COMPLETE => [],
-            self::STATUS_EXPIRED => [],
-        ];
+        $name = $action instanceof AbstractAction ? $action->getInternalName() : $action;
+        if (str_starts_with($name, 'action_')) {
+            $name = 'act_' . substr($name, strlen('action_'));
+        }
 
-        if (!array_key_exists($status, $map)) {
+        foreach ($this->getActionDefinitions() as [$candidate, , $nextStatus]) {
+            if ($candidate->getInternalName() === $name) {
+                return $nextStatus;
+            }
+        }
+
+        throw new \InvalidArgumentException('Неизвестное действие');
+    }
+
+    /** @return list<AbstractAction> */
+    public function getAvailableActions(string $status, int $userId, bool $isPerformer): array
+    {
+        if (!array_key_exists($status, $this->getStatusMap())) {
             throw new \InvalidArgumentException('Неизвестный статус задания');
         }
 
-        return $map[$status];
+        $availableActions = [];
+        foreach ($this->getActionDefinitions() as [$action, $allowedStatus]) {
+            if ($allowedStatus !== $status || ($action instanceof ResponseAction && !$isPerformer)) {
+                continue;
+            }
+
+            if ($action->checkRights($this->performerId, $this->clientId, $userId)) {
+                $availableActions[] = $action;
+            }
+        }
+
+        return $availableActions;
+    }
+
+    /** @return list<array{AbstractAction, string, ?string}> */
+    private function getActionDefinitions(): array
+    {
+        return [
+            [new CancelAction(), self::STATUS_NEW, self::STATUS_CANCEL],
+            [new ResponseAction(), self::STATUS_NEW, null],
+            [new DenyAction(), self::STATUS_IN_PROGRESS, self::STATUS_CANCEL],
+            [new CompleteAction(), self::STATUS_IN_PROGRESS, self::STATUS_COMPLETE],
+        ];
     }
 
     public function getStatus(): string
