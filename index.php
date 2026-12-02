@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/vendor/autoload.php';
 
+use taskforce\exceptions\InvalidTaskArgumentException;
 use taskforce\logic\actions\AbstractAction;
 use taskforce\logic\actions\CancelAction;
 use taskforce\logic\actions\CompleteAction;
@@ -19,6 +22,17 @@ function checkSame(mixed $expected, mixed $actual, string $description): void
             . 'Получено ' . var_export($actual, true)
         );
     }
+}
+
+function checkInvalidArgument(callable $operation, string $description): void
+{
+    try {
+        $operation();
+    } catch (InvalidTaskArgumentException) {
+        return;
+    }
+
+    throw new RuntimeException($description . ' — ожидалось исключение InvalidTaskArgumentException');
 }
 
 $cases = [
@@ -39,7 +53,11 @@ $cases = [
 foreach ($cases as $description => [$status, $performerId, $userId, $isPerformer, $expected]) {
     $task = new Task($status, $performerId, 1);
     $actions = $task->getAvailableActions($status, $userId, $isPerformer);
-    checkSame($expected, array_map(static fn (AbstractAction $action) => get_class($action), $actions), $description);
+    checkSame(
+        $expected,
+        array_map(static fn (AbstractAction $action): string => get_class($action), $actions),
+        $description
+    );
 }
 
 $availableActions = new AvailableActions(Task::STATUS_NEW, 3, 1);
@@ -67,5 +85,36 @@ checkSame(Task::STATUS_CANCEL, $task->getNextStatus(new DenyAction()), 'Пере
 checkSame(Task::STATUS_COMPLETE, $task->getNextStatus(new CompleteAction()), 'Переход после завершения');
 checkSame(null, $task->getNextStatus(new ResponseAction()), 'Статус после отклика');
 checkSame(Task::STATUS_CANCEL, $task->getNextStatus('action_cancel'), 'Переход по прежнему имени действия');
+
+checkInvalidArgument(static fn (): Task => new Task('unknown', null, 1), 'Статус при создании задания');
+checkInvalidArgument(
+    static fn (): AvailableActions => new AvailableActions('unknown', null, 1),
+    'Статус при создании списка действий'
+);
+checkInvalidArgument(
+    static fn (): array => $task->getAvailableActions('unknown', 1, false),
+    'Статус при определении доступных действий'
+);
+checkInvalidArgument(
+    static fn (): array => $availableActions->getAvailableActions('unknown', 3),
+    'Роль при определении доступных действий'
+);
+checkInvalidArgument(static fn (): ?string => $task->getNextStatus('unknown'), 'Неизвестное действие');
+checkInvalidArgument(
+    static function () use ($availableActions): void {
+        $availableActions->setFinishDate(new DateTime('yesterday'));
+    },
+    'Срок выполнения в прошлом'
+);
+checkInvalidArgument(
+    static function () use ($availableActions): void {
+        $availableActions->setStatus('unknown');
+    },
+    'Недопустимая смена статуса'
+);
+checkSame([DenyAction::class, CompleteAction::class], array_map('get_class', $availableActions->getAvailableActions(
+    AvailableActions::ROLE_PERFORMER,
+    3
+)), 'Доступные действия после недопустимой смены статуса');
 
 echo 'Все проверки пройдены, в том числе ' . count($cases) . ' сочетаний статуса и пользователя.' . PHP_EOL;

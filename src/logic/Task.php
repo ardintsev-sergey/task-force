@@ -2,6 +2,7 @@
 
 namespace taskforce\logic;
 
+use taskforce\exceptions\InvalidTaskArgumentException;
 use taskforce\logic\actions\AbstractAction;
 use taskforce\logic\actions\CancelAction;
 use taskforce\logic\actions\CompleteAction;
@@ -22,10 +23,7 @@ class Task
 
     public function __construct(string $status, ?int $performerId, int $clientId)
     {
-        if (!array_key_exists($status, $this->getStatusMap())) {
-            throw new \InvalidArgumentException('Неизвестный статус задания');
-        }
-
+        $this->validateStatus($status);
         $this->status = $status;
         $this->performerId = $performerId;
         $this->clientId = $clientId;
@@ -65,15 +63,13 @@ class Task
             }
         }
 
-        throw new \InvalidArgumentException('Неизвестное действие');
+        throw new InvalidTaskArgumentException('Неизвестное действие');
     }
 
     /** @return list<AbstractAction> */
     public function getAvailableActions(string $status, int $userId, bool $isPerformer): array
     {
-        if (!array_key_exists($status, $this->getStatusMap())) {
-            throw new \InvalidArgumentException('Неизвестный статус задания');
-        }
+        $this->validateStatus($status);
 
         $availableActions = [];
         foreach ($this->getActionDefinitions() as [$action, $allowedStatus]) {
@@ -87,6 +83,13 @@ class Task
         }
 
         return $availableActions;
+    }
+
+    private function validateStatus(string $status): void
+    {
+        if (!array_key_exists($status, $this->getStatusMap())) {
+            throw new InvalidTaskArgumentException('Неизвестный статус задания');
+        }
     }
 
     /** @return list<array{AbstractAction, string, ?string}> */

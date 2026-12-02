@@ -3,6 +3,7 @@
 namespace taskforce\logic;
 
 use DateTime;
+use taskforce\exceptions\InvalidTaskArgumentException;
 use taskforce\logic\actions\AbstractAction;
 
 class AvailableActions
@@ -26,16 +27,18 @@ class AvailableActions
 
     public function setFinishDate(DateTime $dt): void
     {
-        if ($dt > new DateTime()) {
-            $this->finishDate = $dt;
+        if ($dt <= new DateTime()) {
+            throw new InvalidTaskArgumentException('Срок выполнения задания должен быть в будущем');
         }
+
+        $this->finishDate = $dt;
     }
 
     /** @return list<AbstractAction> */
     public function getAvailableActions(string $role, int $id): array
     {
         if (!in_array($role, [self::ROLE_CLIENT, self::ROLE_PERFORMER], true)) {
-            throw new \InvalidArgumentException('Неизвестная роль пользователя');
+            throw new InvalidTaskArgumentException('Неизвестная роль пользователя');
         }
 
         return $this->task->getAvailableActions($this->task->getStatus(), $id, $role === self::ROLE_PERFORMER);
@@ -48,8 +51,6 @@ class AvailableActions
 
     public function setStatus(string $status): void
     {
-        if (array_key_exists($status, $this->task->getStatusMap())) {
-            $this->task = new Task($status, $this->task->getPerformerId(), $this->task->getClientId());
-        }
+        $this->task = new Task($status, $this->task->getPerformerId(), $this->task->getClientId());
     }
 }
