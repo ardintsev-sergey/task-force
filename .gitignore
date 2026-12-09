@@ -34,3 +34,6 @@ tests/_support/_generated
 
 #vagrant folder
 /.vagrant
+# Yii runtime files
+/runtime/
+/config/db-local.php
