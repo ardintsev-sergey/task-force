@@ -6,7 +6,7 @@
         <div class="nav-wrapper">
             <ul class="nav-list">
                 <li class="list-item list-item--active">
-                    <a href="<?= Yii::$app->homeUrl ?>" class="link link--nav">Новое</a>
+                    <a href="<?= \yii\helpers\Url::to(['/tasks/index']) ?>" class="link link--nav">Новое</a>
                 </li>
                 <li class="list-item">
                     <a href="#" class="link link--nav" >Мои задания</a>
