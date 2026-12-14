@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use app\models\TaskFilterForm;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
 /** @var app\models\Task[] $tasks */
-/** @var app\models\Category[] $categories */
+/** @var array<int, string> $categories */
+/** @var TaskFilterForm $filter */
 
 $this->title = 'Новые задания — Taskforce';
 ?>
@@ -16,9 +18,10 @@ $this->title = 'Новые задания — Taskforce';
         <h3 class="head-main head-task">Новые задания</h3>
 
         <?php foreach ($tasks as $task): ?>
+            <?php $taskUrl = ['/tasks/view', 'id' => $task->id]; ?>
             <div class="task-card">
                 <div class="header-task">
-                    <a href="#" class="link link--block link--big"><?= Html::encode($task->title) ?></a>
+                    <?= Html::a(Html::encode($task->title), $taskUrl, ['class' => 'link link--block link--big']) ?>
                     <?php if ($task->budget !== null): ?>
                         <p class="price price--task"><?= Html::encode($task->budget) ?> ₽</p>
                     <?php endif; ?>
@@ -30,49 +33,44 @@ $this->title = 'Новые задания — Taskforce';
                         <p class="info-text town-text"><?= Html::encode($task->city->name) ?></p>
                     <?php endif; ?>
                     <p class="info-text category-text"><?= Html::encode($task->category->name) ?></p>
-                    <a href="#" class="button button--black">Смотреть Задание</a>
+                    <?= Html::a('Смотреть Задание', $taskUrl, ['class' => 'button button--black']) ?>
                 </div>
             </div>
         <?php endforeach; ?>
 
         <?php if ($tasks === []): ?>
-            <p class="info-text">Пока нет новых заданий.</p>
+            <p class="info-text">Новые задания не найдены.</p>
         <?php endif; ?>
     </div>
 
     <div class="right-column">
         <div class="right-card black">
             <div class="search-form">
-                <form action="#">
+                <?= Html::beginForm(['/tasks/index'], 'get') ?>
                     <h4 class="head-card">Категории</h4>
                     <div class="form-group">
-                        <div class="checkbox-wrapper">
-                            <?php foreach ($categories as $category): ?>
-                                <label class="control-label" for="category-<?= $category->id ?>">
-                                    <input type="checkbox" id="category-<?= $category->id ?>">
-                                    <?= Html::encode($category->name) ?>
-                                </label>
-                            <?php endforeach; ?>
-                        </div>
+                        <?= Html::activeCheckboxList($filter, 'categoryIds', $categories, [
+                            'class' => 'checkbox-wrapper',
+                            'unselect' => null,
+                            'itemOptions' => ['labelOptions' => ['class' => 'control-label']],
+                        ]) ?>
                     </div>
                     <h4 class="head-card">Дополнительно</h4>
                     <div class="form-group">
-                        <label class="control-label" for="without-performer">
-                            <input id="without-performer" type="checkbox">
-                            Без исполнителя
-                        </label>
+                        <?= Html::activeCheckbox($filter, 'withoutPerformer', [
+                            'label' => 'Без исполнителя',
+                            'labelOptions' => ['class' => 'control-label'],
+                            'uncheck' => null,
+                        ]) ?>
                     </div>
                     <h4 class="head-card">Период</h4>
                     <div class="form-group">
-                        <label for="period-value"></label>
-                        <select id="period-value">
-                            <option>1 час</option>
-                            <option>12 часов</option>
-                            <option>24 часа</option>
-                        </select>
+                        <?= Html::activeDropDownList($filter, 'period', TaskFilterForm::PERIODS, [
+                            'aria-label' => 'Период',
+                        ]) ?>
                     </div>
-                    <input type="button" class="button button--blue" value="Искать">
-                </form>
+                    <?= Html::submitInput('Искать', ['class' => 'button button--blue']) ?>
+                <?= Html::endForm() ?>
             </div>
         </div>
     </div>

@@ -21,7 +21,7 @@ $this->render('_head');
 <body>
 <?php $this->beginBody() ?>
 
-<?= $this->render('_header') ?>
+<?= $this->render('_header', ['showNavigation' => Yii::$app->controller->route !== 'registration/index']) ?>
 
 <main>
     <div class="main-container">

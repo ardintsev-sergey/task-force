@@ -17,6 +17,14 @@ class Task
     public const STATUS_COMPLETE = 'complete';
     public const STATUS_EXPIRED = 'expired';
 
+    public const STATUS_LABELS = [
+        self::STATUS_NEW => 'Новое',
+        self::STATUS_IN_PROGRESS => 'В работе',
+        self::STATUS_CANCEL => 'Отменено',
+        self::STATUS_COMPLETE => 'Выполнено',
+        self::STATUS_EXPIRED => 'Просрочено',
+    ];
+
     private string $status;
     private ?int $performerId;
     private int $clientId;
@@ -31,13 +39,7 @@ class Task
 
     public function getStatusMap(): array
     {
-        return [
-            self::STATUS_NEW => 'Новое',
-            self::STATUS_IN_PROGRESS => 'В работе',
-            self::STATUS_CANCEL => 'Отменено',
-            self::STATUS_COMPLETE => 'Выполнено',
-            self::STATUS_EXPIRED => 'Просрочено',
-        ];
+        return self::STATUS_LABELS;
     }
 
     public function getActionMap(): array

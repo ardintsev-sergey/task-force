@@ -12,7 +12,7 @@ use yii\base\Security;
  * LoginForm is the model behind the login form.
  *
  * @property-read User|null $user
- *
+ */
 class LoginForm extends Model
 {
     public string $username = '';
@@ -79,7 +79,9 @@ class LoginForm extends Model
     public function getUser(): User|null
     {
         if (!$this->_userLoaded) {
-            $this->_user = User::findByUsername($this->username);
+            /** @var class-string<User> $identityClass */
+            $identityClass = Yii::$app->user->identityClass;
+            $this->_user = $identityClass::findByUsername($this->username);
             $this->_userLoaded = true;
         }
 

@@ -32,7 +32,7 @@ $config = [
             'class' => \yii\caching\FileCache::class,
         ],
         'user' => [
-            'identityClass' => \app\models\User::class,
+            'identityClass' => \app\models\AccountIdentity::class,
             'enableAutoLogin' => true,
         ],
         'errorHandler' => [
@@ -49,14 +49,17 @@ $config = [
             ],
         ],
         'db' => $db,
-        /*
         'urlManager' => [
+            'class' => \app\components\UrlManager::class,
             'enablePrettyUrl' => true,
             'showScriptName' => false,
             'rules' => [
+                'registration' => 'registration/index',
+                'tasks' => 'tasks/index',
+                'tasks/view/<id:\d+>' => 'tasks/view',
+                'user/view/<id:\d+>' => 'user/view',
             ],
         ],
-        */
     ],
     'params' => $params,
 ];

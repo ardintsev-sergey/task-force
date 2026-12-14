@@ -1,8 +1,10 @@
+<?php /** @var bool $showNavigation */ ?>
 <header class="page-header">
     <nav class="main-nav">
         <a href="<?= Yii::$app->homeUrl ?>" class="header-logo">
             <img class="logo-image" src="<?= Yii::getAlias('@web') ?>/img/logotype.png" width=227 height=60 alt="taskforce">
         </a>
+        <?php if ($showNavigation): ?>
         <div class="nav-wrapper">
             <ul class="nav-list">
                 <li class="list-item list-item--active">
@@ -19,7 +21,9 @@
                 </li>
             </ul>
         </div>
+        <?php endif; ?>
     </nav>
+    <?php if ($showNavigation): ?>
     <div class="user-block">
         <a href="#">
             <img class="user-photo" src="<?= Yii::getAlias('@web') ?>/img/man-glasses.png" width="55" height="55" alt="Аватар">
@@ -42,4 +46,5 @@
             </div>
         </div>
     </div>
+    <?php endif; ?>
 </header>

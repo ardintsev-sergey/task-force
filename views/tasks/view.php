@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+use taskforce\logic\Task as TaskLogic;
+use yii\helpers\Html;
+
+/** @var yii\web\View $this */
+/** @var app\models\Task $task */
+
+$this->title = $task->title . ' — Taskforce';
+$formatter = Yii::$app->formatter;
+?>
+
+<div class="main-content container">
+    <div class="left-column">
+        <div class="head-wrapper">
+            <h3 class="head-main"><?= Html::encode($task->title) ?></h3>
+            <?php if ($task->budget !== null): ?>
+                <p class="price price--big"><?= Html::encode($task->budget) ?> ₽</p>
+            <?php endif; ?>
+        </div>
+        <p class="task-description"><?= nl2br(Html::encode($task->description)) ?></p>
+
+        <h4 class="head-regular">Отклики на задание</h4>
+        <?php if ($task->responses === []): ?>
+            <p class="info-text">У задания пока нет откликов.</p>
+        <?php endif; ?>
+        <?php foreach ($task->responses as $response): ?>
+            <?php $performer = $response->performer; ?>
+            <div class="response-card">
+                <?= Html::img($performer?->getAvatarUrl() ?? '@web/img/user-photo.png', [
+                    'class' => 'customer-photo',
+                    'width' => 146,
+                    'height' => 156,
+                    'alt' => 'Фото исполнителя',
+                ]) ?>
+                <div class="feedback-wrapper">
+                    <?php if ($performer !== null): ?>
+                        <?= Html::a(Html::encode($performer->name), ['/user/view', 'id' => $performer->id], [
+                            'class' => 'link link--block link--big',
+                        ]) ?>
+                    <?php endif; ?>
+                    <p class="response-message"><?= nl2br(Html::encode($response->message)) ?></p>
+                </div>
+                <div class="feedback-wrapper">
+                    <p class="info-text"><?= Html::encode($formatter->asRelativeTime($response->created_at)) ?></p>
+                    <?php if ($response->price !== null): ?>
+                        <p class="price price--small"><?= Html::encode($response->price) ?> ₽</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+    <div class="right-column">
+        <div class="right-card black info-card">
+            <h4 class="head-card">Информация о задании</h4>
+            <dl class="black-list">
+                <dt>Категория</dt>
+                <dd><?= Html::encode($task->category->name) ?></dd>
+                <dt>Дата публикации</dt>
+                <dd><?= Html::encode($formatter->asRelativeTime($task->created_at)) ?></dd>
+                <?php if ($task->deadline_at !== null): ?>
+                    <dt>Срок выполнения</dt>
+                    <dd><?= Html::encode($formatter->asDatetime($task->deadline_at, 'medium')) ?></dd>
+                <?php endif; ?>
+                <dt>Статус</dt>
+                <dd><?= Html::encode(TaskLogic::STATUS_LABELS[$task->status] ?? $task->status) ?></dd>
+                <?php if ($task->city !== null): ?>
+                    <dt>Город</dt>
+                    <dd><?= Html::encode($task->city->name) ?></dd>
+                <?php endif; ?>
+                <?php foreach (['Заказчик' => $task->customer, 'Исполнитель' => $task->performer] as $label => $profile): ?>
+                    <?php if ($profile !== null): ?>
+                        <dt><?= Html::encode($label) ?></dt>
+                        <dd><?= Html::a(Html::encode($profile->name), ['/user/view', 'id' => $profile->id]) ?></dd>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </dl>
+        </div>
+    </div>
+</div>

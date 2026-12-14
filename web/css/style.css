@@ -1193,11 +1193,11 @@ select {
   background-size: 20px 12px;
   background-position: 260px 14px; }
 
-.search-form .head-card:not(.head-card:first-child) {
+.search-form .head-card:not(:first-of-type) {
   margin-top: 33px;
   margin-bottom: 0; }
 
-.search-form .head-card:first-child {
+.search-form .head-card:first-of-type {
   margin-bottom: 0; }
 
 .search-form select {
