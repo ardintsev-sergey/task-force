@@ -7,6 +7,7 @@ namespace app\models;
 use taskforce\logic\Task as TaskLogic;
 use yii\db\ActiveQuery;
 use yii\db\ActiveRecord;
+use yii\db\Expression;
 
 /**
  * @property int $id
@@ -34,6 +35,19 @@ class Task extends ActiveRecord
     public static function tableName(): string
     {
         return 'tasks';
+    }
+
+    public static function ratingQuery(): ActiveQuery
+    {
+        return self::find()->select([
+            'performer_id',
+            'rating' => new Expression('1.0 * COALESCE(SUM(completion_rating), 0) / COUNT(*)'),
+            'review_count' => new Expression('COUNT(completion_rating)'),
+        ])->where(['not', ['performer_id' => null]])
+            ->andWhere(['or',
+                ['status' => TaskLogic::STATUS_FAILED],
+                ['and', ['status' => TaskLogic::STATUS_COMPLETE], ['not', ['completion_rating' => null]]],
+            ])->groupBy('performer_id');
     }
 
     public function getLogic(): TaskLogic

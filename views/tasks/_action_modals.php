@@ -20,7 +20,12 @@ $openCompletion = $completionForm->hasErrors();
         <h4 id="response-title">Добавление отклика к заданию</h4>
         <p class="pop-up-text">Укажите стоимость работы и добавьте комментарий.</p>
         <div class="addition-form pop-up--form regular-form">
-            <?php $form = ActiveForm::begin(['id' => 'task-response-form', 'action' => ['/tasks/respond', 'id' => $task->id]]); ?>
+            <?php $form = ActiveForm::begin([
+                'id' => 'task-response-form',
+                'action' => ['/tasks/respond', 'id' => $task->id],
+                'enableAjaxValidation' => true,
+                'validationUrl' => ['/tasks/validate-response', 'id' => $task->id],
+            ]); ?>
             <?= $form->field($responseForm, 'message')->textarea() ?>
             <?= $form->field($responseForm, 'price')->textInput(['inputmode' => 'numeric']) ?>
             <?= Html::submitInput('Откликнуться', ['class' => 'button button--pop-up button--blue']) ?>
@@ -37,7 +42,12 @@ $openCompletion = $completionForm->hasErrors();
         <h4 id="completion-title">Завершение задания</h4>
         <p class="pop-up-text">Оставьте отзыв об исполнителе и оцените его работу.</p>
         <div class="completion-form pop-up--form regular-form">
-            <?php $form = ActiveForm::begin(['id' => 'task-completion-form', 'action' => ['/tasks/complete', 'id' => $task->id]]); ?>
+            <?php $form = ActiveForm::begin([
+                'id' => 'task-completion-form',
+                'action' => ['/tasks/complete', 'id' => $task->id],
+                'enableAjaxValidation' => true,
+                'validationUrl' => ['/tasks/validate-completion', 'id' => $task->id],
+            ]); ?>
             <?= $form->field($completionForm, 'comment')->textarea() ?>
             <?= $form->field($completionForm, 'rating')->hiddenInput()->label('Оценка работы') ?>
             <div class="stars-rating big active-stars" data-rating-input="#<?= Html::getInputId($completionForm, 'rating') ?>" role="group" aria-label="Оценка работы">

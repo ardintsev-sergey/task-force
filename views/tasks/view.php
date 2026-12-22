@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use taskforce\logic\Task as TaskLogic;
 use app\models\TaskResponse;
+use app\helpers\UIHelper;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
@@ -29,22 +30,7 @@ $formatter = Yii::$app->formatter;
         </div>
         <p class="task-description"><?= nl2br(Html::encode($task->description)) ?></p>
 
-        <?php foreach ($actions as $name => $action): ?>
-            <?php if ($name === 'act_cancel'): ?>
-                <?= Html::a('Отменить задание', ['/tasks/cancel', 'id' => $task->id], [
-                    'class' => 'button button--orange', 'data-method' => 'post',
-                ]) ?>
-            <?php else: ?>
-                <?php
-                $modal = ['act_response' => 'act_response', 'act_deny' => 'refusal', 'act_complete' => 'completion'][$name];
-                $color = ['act_response' => 'blue', 'act_deny' => 'orange', 'act_complete' => 'pink'][$name];
-                $labels = ['act_response' => ' на задание', 'act_deny' => ' от задания', 'act_complete' => ' задание'];
-                ?>
-                <?= Html::a($action->getLabel() . $labels[$name], '#', [
-                    'class' => 'button button--' . $color . ' action-btn', 'data-action' => $modal,
-                ]) ?>
-            <?php endif; ?>
-        <?php endforeach; ?>
+        <?= UIHelper::actionButtons($task, $actions) ?>
 
         <?php if ($task->files !== []): ?>
             <h4 class="head-regular">Файлы задания</h4>
@@ -84,12 +70,8 @@ $formatter = Yii::$app->formatter;
                         <?php $rating = $ratings[$response->performer_id] ?? null; ?>
                         <?php if ($rating !== null): ?>
                             <div class="response-wrapper">
-                                <div class="stars-rating small" aria-label="Оценка <?= Html::encode(round((float) $rating['rating'], 1)) ?> из 5">
-                                    <?php for ($star = 1; $star <= 5; $star++): ?>
-                                        <span class="<?= $star <= round((float) $rating['rating']) ? 'fill-star' : '' ?>">&nbsp;</span>
-                                    <?php endfor; ?>
-                                </div>
-                                <p class="reviews"><?= Html::encode($rating['review_count']) ?> отзывов</p>
+                                <?= UIHelper::stars((float) $rating['rating']) ?>
+                                <p class="reviews"><?= Html::encode(UIHelper::reviewCount((int) $rating['review_count'])) ?></p>
                             </div>
                         <?php endif; ?>
                         <p class="response-message"><?= nl2br(Html::encode($response->message)) ?></p>

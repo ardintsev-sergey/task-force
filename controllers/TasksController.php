@@ -14,7 +14,9 @@ use app\models\TaskCompletionForm;
 use app\models\TaskWorkflow;
 use app\models\User;
 use yii\filters\VerbFilter;
-use yii\db\Expression;
+use yii\base\Model;
+use yii\helpers\Html;
+use yii\widgets\ActiveForm;
 use Yii;
 use taskforce\logic\Task as TaskLogic;
 use yii\helpers\ArrayHelper;
@@ -39,7 +41,7 @@ class TasksController extends BaseController
         ]);
         $behaviors['verbs'] = [
             'class' => VerbFilter::class,
-            'actions' => array_fill_keys(['respond', 'complete', 'cancel', 'deny', 'accept-response', 'reject-response'], ['POST']),
+            'actions' => array_fill_keys(['respond', 'complete', 'cancel', 'deny', 'accept-response', 'reject-response', 'validate-response', 'validate-completion'], ['POST']),
         ];
         return $behaviors;
     }
@@ -113,6 +115,31 @@ class TasksController extends BaseController
         return $this->renderTask($id, null, $form);
     }
 
+    public function actionValidateResponse(int $id): Response
+    {
+        return $this->validateActionForm($id, new TaskResponseForm(), 'act_response', 'message');
+    }
+
+    public function actionValidateCompletion(int $id): Response
+    {
+        return $this->validateActionForm($id, new TaskCompletionForm(), 'act_complete', 'comment');
+    }
+
+    private function validateActionForm(int $id, Model $form, string $action, string $errorAttribute): Response
+    {
+        $task = Task::findOne($id);
+        if ($task === null) {
+            throw new NotFoundHttpException('Задание не найдено.');
+        }
+        if (!isset($task->availableActions(Yii::$app->user->identity)[$action])) {
+            return $this->asJson([
+                Html::getInputId($form, $errorAttribute) => ['Действие недоступно для этого задания.'],
+            ]);
+        }
+        $form->load($this->request->post());
+        return $this->asJson(ActiveForm::validate($form));
+    }
+
     public function actionCancel(int $id): Response
     {
         (new TaskWorkflow())->cancel($id, Yii::$app->user->identity);
@@ -158,15 +185,8 @@ class TasksController extends BaseController
             $query->andWhere(['performer_id' => $user->id]);
         }
         $responses = $query->all();
-        $ratings = Task::find()->select([
-            'performer_id',
-            'rating' => new Expression('1.0 * COALESCE(SUM(completion_rating), 0) / COUNT(*)'),
-            'review_count' => new Expression('COUNT(completion_rating)'),
-        ])->where(['performer_id' => array_column($responses, 'performer_id')])
-            ->andWhere(['or',
-                ['status' => TaskLogic::STATUS_FAILED],
-                ['and', ['status' => TaskLogic::STATUS_COMPLETE], ['not', ['completion_rating' => null]]],
-            ])->groupBy('performer_id')->indexBy('performer_id')->asArray()->all();
+        $ratings = Task::ratingQuery()->andWhere(['performer_id' => array_column($responses, 'performer_id')])
+            ->indexBy('performer_id')->asArray()->all();
 
         return $this->render('view', [
             'task' => $task,

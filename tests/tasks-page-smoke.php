@@ -358,6 +358,18 @@ $html = $requestWorkflow('view', ['id' => $taskId])->data;
 if (str_contains($html, 'Отклики на задание') || !str_contains($html, 'data-action="act_response"')) {
     throw new RuntimeException('Responses were leaked to an unrelated performer or the reply button was missing.');
 }
+if (!str_contains($html, 'validate-response') || !str_contains($html, 'task-response-form')) {
+    throw new RuntimeException('AJAX response validation was not configured in the form.');
+}
+$response = $requestWorkflow('validate-response', ['id' => $taskId], ['TaskResponseForm' => ['price' => '-1']]);
+if ($response->format !== yii\web\Response::FORMAT_JSON || empty($response->data['taskresponseform-price'])
+    || empty($response->data['taskresponseform-message'])) {
+    throw new RuntimeException('AJAX validation did not return response field errors.');
+}
+$response = $requestWorkflow('validate-response', ['id' => $taskId], ['TaskResponseForm' => ['price' => '750', 'message' => 'Второй отклик']]);
+if ($response->data !== [] || app\models\TaskResponse::findOne(['task_id' => $taskId, 'performer_id' => 102]) !== null) {
+    throw new RuntimeException('AJAX validation created a response or rejected valid data.');
+}
 $response = $requestWorkflow('respond', ['id' => $taskId], ['TaskResponseForm' => ['price' => '-1']]);
 if ($response->statusCode !== 200 || !str_contains($response->data, 'pop-up--act_response pop-up--open')
     || !str_contains($response->data, 'has-error')) {
@@ -367,6 +379,10 @@ $response = $requestWorkflow('respond', ['id' => $taskId], ['TaskResponseForm' =
 $secondResponse = app\models\TaskResponse::findOne(['task_id' => $taskId, 'performer_id' => 102]);
 if ($response->statusCode !== 302 || $secondResponse === null || (int) $secondResponse->price !== 750) {
     throw new RuntimeException('The response was not saved.');
+}
+$response = $requestWorkflow('validate-response', ['id' => $taskId], ['TaskResponseForm' => ['price' => '750', 'message' => 'Повтор']]);
+if (empty($response->data['taskresponseform-message'])) {
+    throw new RuntimeException('AJAX validation allowed another response.');
 }
 $html = $requestWorkflow('view', ['id' => $taskId])->data;
 if (!str_contains($html, 'Второй отклик') || str_contains($html, 'Готов выполнить') || str_contains($html, 'Подтвердить')) {
@@ -421,6 +437,16 @@ if (!str_contains($html, 'data-action="refusal"') || str_contains($html, 'data-a
 }
 $expectForbidden(fn () => $requestWorkflow('complete', ['id' => $taskId], ['TaskCompletionForm' => ['comment' => 'Отлично', 'rating' => 5]]));
 $app->user->login($customer);
+$response = $requestWorkflow('validate-completion', ['id' => $taskId], ['TaskCompletionForm' => ['comment' => '', 'rating' => '6']]);
+if ($response->format !== yii\web\Response::FORMAT_JSON || empty($response->data['taskcompletionform-comment'])
+    || empty($response->data['taskcompletionform-rating'])) {
+    throw new RuntimeException('AJAX validation did not return completion field errors.');
+}
+$response = $requestWorkflow('validate-completion', ['id' => $taskId], ['TaskCompletionForm' => ['comment' => 'Отличная работа', 'rating' => '5']]);
+$assignedTask->refresh();
+if ($response->data !== [] || $assignedTask->status !== 'proceed' || $assignedTask->completion_rating !== null) {
+    throw new RuntimeException('AJAX completion validation modified the task.');
+}
 $response = $requestWorkflow('complete', ['id' => $taskId], ['TaskCompletionForm' => ['comment' => '', 'rating' => '6']]);
 if ($response->statusCode !== 200 || !str_contains($response->data, 'pop-up--completion pop-up--open')
     || !str_contains($response->data, 'has-error')) {
@@ -459,6 +485,24 @@ $app->user->login($customer);
 $html = $requestWorkflow('view', ['id' => $taskId])->data;
 if (!str_contains($html, 'Оценка 2.5 из 5')) {
     throw new RuntimeException('The refused task did not affect the performer rating.');
+}
+
+// A second rated performer ranks above the performer whose failed task lowers their rating.
+$db->createCommand()->update('tasks', ['completion_comment' => 'Чужой отзыв', 'completion_rating' => 4], ['id' => 3])->execute();
+$html = $requestPage('user/view/102');
+if (!str_contains($html, 'Оценка 2.5 из 5') || !str_contains($html, '2 место')
+    || !str_contains($html, 'Отличная работа') || !str_contains($html, 'Отзывы заказчиков')
+    || !str_contains($html, '1 отзыв') || str_contains($html, 'Чужой отзыв')) {
+    throw new RuntimeException('The performer profile did not show the correct rating, rank or reviews.');
+}
+$html = $requestPage('user/view/101');
+if (!str_contains($html, 'Оценка 4 из 5') || !str_contains($html, '1 место')
+    || !str_contains($html, 'Чужой отзыв') || str_contains($html, 'Отличная работа')) {
+    throw new RuntimeException('The other performer profile has an incorrect rating, rank or reviews.');
+}
+$html = $requestPage('user/view/103');
+if (str_contains($html, 'Место в рейтинге') || str_contains($html, 'Отзывы заказчиков')) {
+    throw new RuntimeException('An unrated performer was included in the ranking or review list.');
 }
 
 echo "Tasks page, creation and workflow smoke test passed.\n";
