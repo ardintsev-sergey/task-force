@@ -13,6 +13,7 @@ class AvailableActions
     public const STATUS_CANCEL = Task::STATUS_CANCEL;
     public const STATUS_COMPLETE = Task::STATUS_COMPLETE;
     public const STATUS_EXPIRED = Task::STATUS_EXPIRED;
+    public const STATUS_FAILED = Task::STATUS_FAILED;
 
     public const ROLE_PERFORMER = 'performer';
     public const ROLE_CLIENT = 'customer';

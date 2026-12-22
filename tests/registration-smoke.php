@@ -114,6 +114,11 @@ if ($response->statusCode !== 302 || $customer === null || (bool) $customer->is_
     throw new RuntimeException('The unchecked performer flag was not saved.');
 }
 
+if (AccountIdentity::findIdentity($customer->id)?->isCustomer !== true
+    || AccountIdentity::findIdentity($account->id)?->isCustomer !== false) {
+    throw new RuntimeException('The registered account role was not restored by the identity.');
+}
+
 $requestRoute = static function (string $path, ?array $data = null, bool $ajax = false) use ($app): Response {
     $app->request->setPathInfo($path);
     $_SERVER['REQUEST_METHOD'] = $data === null ? 'GET' : 'POST';

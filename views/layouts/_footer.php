@@ -24,9 +24,11 @@
                     <li class="links__item">
                         <a href="<?= \yii\helpers\Url::to(['/registration/index']) ?>">Регистрация</a>
                     </li>
+                    <?php if (Yii::$app->user->identity?->isCustomer): ?>
                     <li class="links__item">
-                        <a href="">Создать задание</a>
+                        <?= \yii\helpers\Html::a('Создать задание', ['/tasks/create']) ?>
                     </li>
+                    <?php endif; ?>
                     <li class="links__item">
                         <a href="">Справка</a>
                     </li>

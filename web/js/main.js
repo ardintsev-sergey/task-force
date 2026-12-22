@@ -7,8 +7,10 @@ const actionButtons = document.querySelectorAll('.action-btn');
 
 actionButtons.forEach(function (el) {
     el.addEventListener('click', function (evt) {
-        const modalType = evt.target.dataset.action;
+        evt.preventDefault();
+        const modalType = evt.currentTarget.dataset.action;
         const modal = document.querySelector('.pop-up--' + modalType);
+        if (!modal || !overlay) return;
         modal.classList.remove('pop-up--close');
         modal.classList.add('pop-up--open');
         overlay.classList.add('db');
@@ -20,6 +22,7 @@ const buttonsClose = document.querySelectorAll('.button--close');
 buttonsClose.forEach(function (el) {
     el.addEventListener('click', function (evt) {
         const modalOpen = document.querySelector('.pop-up--open');
+        if (!modalOpen || !overlay) return;
         modalOpen.classList.remove('pop-up--open');
         modalOpen.classList.add('pop-up--close');
         overlay.classList.remove('db');
@@ -47,27 +50,19 @@ if (buttonInput) {
     });
 }
 
-var starRating = document.querySelector(".active-stars");
-
-if (starRating) {
-    starRating.addEventListener("click", function(event) {
-        var stars = event.currentTarget.childNodes;
-        var rating = 0;
-
-        for (var i = 0; i < stars.length; i++) {
-            var element = stars[i];
-
-            if (element.nodeName === "SPAN") {
-                element.className = "fill-star";
-                rating++;
-            }
-
-            if (element === event.target) {
-                break;
-            }
-        }
-
-        var inputField = starRating.previousSibling;
-        inputField.value = rating;
+document.querySelectorAll('.active-stars[data-rating-input]').forEach(function (starRating) {
+    const input = document.querySelector(starRating.dataset.ratingInput);
+    const stars = starRating.querySelectorAll('[data-rating]');
+    stars.forEach(function (star) {
+        star.addEventListener('click', function () {
+            const rating = Number(star.dataset.rating);
+            input.value = rating;
+            stars.forEach(function (item) {
+                const value = Number(item.dataset.rating);
+                item.querySelector('span').classList.toggle('fill-star', value <= rating);
+                item.setAttribute('aria-pressed', String(value === rating));
+            });
+            input.dispatchEvent(new Event('change', {bubbles: true}));
+        });
     });
-}
+});

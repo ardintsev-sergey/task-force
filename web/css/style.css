@@ -1581,3 +1581,45 @@ form .has-error textarea:hover {
   display: block; }
 
 /*# sourceMappingURL=style.css.map */
+
+.add-task-form input.new-file {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px dashed #989898;
+  padding: 75px 16px 16px;
+  cursor: pointer;
+}
+
+.response-card:focus-within .button-popup {
+  transform: translateX(0);
+  z-index: 2;
+  right: -145px;
+}
+
+.response-status {
+  padding: 12px 15px;
+}
+
+.rating-star {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  width: 28px;
+  height: 30px;
+  font-size: 16px;
+}
+
+.rating-star:focus-visible {
+  outline: 2px solid #3742fa;
+}
+
+.pop-up--completion,
+.pop-up--act_response,
+.pop-up--refusal {
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  top: min(200px, 10vh);
+  box-sizing: content-box;
+}

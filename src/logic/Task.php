@@ -16,6 +16,7 @@ class Task
     public const STATUS_CANCEL = 'cancel';
     public const STATUS_COMPLETE = 'complete';
     public const STATUS_EXPIRED = 'expired';
+    public const STATUS_FAILED = 'failed';
 
     public const STATUS_LABELS = [
         self::STATUS_NEW => 'Новое',
@@ -23,6 +24,7 @@ class Task
         self::STATUS_CANCEL => 'Отменено',
         self::STATUS_COMPLETE => 'Выполнено',
         self::STATUS_EXPIRED => 'Просрочено',
+        self::STATUS_FAILED => 'Провалено',
     ];
 
     private string $status;
@@ -75,7 +77,8 @@ class Task
 
         $availableActions = [];
         foreach ($this->getActionDefinitions() as [$action, $allowedStatus]) {
-            if ($allowedStatus !== $status || ($action instanceof ResponseAction && !$isPerformer)) {
+            $performerAction = $action instanceof ResponseAction || $action instanceof DenyAction;
+            if ($allowedStatus !== $status || $performerAction !== $isPerformer) {
                 continue;
             }
 
@@ -100,7 +103,7 @@ class Task
         return [
             [new CancelAction(), self::STATUS_NEW, self::STATUS_CANCEL],
             [new ResponseAction(), self::STATUS_NEW, null],
-            [new DenyAction(), self::STATUS_IN_PROGRESS, self::STATUS_CANCEL],
+            [new DenyAction(), self::STATUS_IN_PROGRESS, self::STATUS_FAILED],
             [new CompleteAction(), self::STATUS_IN_PROGRESS, self::STATUS_COMPLETE],
         ];
     }

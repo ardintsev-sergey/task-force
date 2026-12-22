@@ -32,6 +32,7 @@ final class AccountIdentity extends User
             'username' => $account->email,
             'passwordHash' => $account->password_hash,
             'authKey' => $account->auth_key,
+            'isPerformer' => (bool) $account->is_performer,
         ]);
     }
 }

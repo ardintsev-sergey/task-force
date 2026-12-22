@@ -13,11 +13,16 @@ use yii\db\ActiveRecord;
  * @property int $performer_id
  * @property string $message
  * @property int|null $price
+ * @property string $status
  * @property string $created_at
  * @property UserProfile|null $performer
  */
 class TaskResponse extends ActiveRecord
 {
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_ACCEPTED = 'accepted';
+    public const STATUS_REJECTED = 'rejected';
+
     public static function tableName(): string
     {
         return 'task_responses';

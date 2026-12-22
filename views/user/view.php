@@ -8,6 +8,7 @@ use yii\helpers\Html;
 /** @var app\models\UserProfile $profile */
 /** @var int $completedCount */
 /** @var int $inProgressCount */
+/** @var int $failedCount */
 
 $this->title = $profile->name . ' — Taskforce';
 ?>
@@ -45,6 +46,8 @@ $this->title = $profile->name . ' — Taskforce';
                 <dd><?= $completedCount ?></dd>
                 <dt>Заданий в работе</dt>
                 <dd><?= $inProgressCount ?></dd>
+                <dt>Провалено заданий</dt>
+                <dd><?= $failedCount ?></dd>
             </dl>
         </div>
     </div>

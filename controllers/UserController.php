@@ -23,7 +23,8 @@ class UserController extends BaseController
         return $this->render('view', [
             'profile' => $profile,
             'completedCount' => (int) (clone $tasks)->andWhere(['status' => TaskLogic::STATUS_COMPLETE])->count(),
-            'inProgressCount' => (int) $tasks->andWhere(['status' => TaskLogic::STATUS_IN_PROGRESS])->count(),
+            'inProgressCount' => (int) (clone $tasks)->andWhere(['status' => TaskLogic::STATUS_IN_PROGRESS])->count(),
+            'failedCount' => (int) (clone $tasks)->andWhere(['status' => TaskLogic::STATUS_FAILED])->count(),
         ]);
     }
 }

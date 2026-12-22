@@ -44,6 +44,12 @@ if ($migration->up() === false) {
     throw new RuntimeException('Could not add task details to the existing tasks table.');
 }
 
+require __DIR__ . '/../migrations/m261222_000000_add_task_workflow.php';
+$migration = new m261222_000000_add_task_workflow(['db' => $db]);
+if ($migration->up() === false) {
+    throw new RuntimeException('Could not migrate task workflow.');
+}
+
 $app->user->enableSession = false;
 $app->user->login(app\models\AccountIdentity::findIdentity(100));
 
@@ -133,7 +139,7 @@ $db->createCommand()->update('tasks', [
     'customer_id' => 100,
     'deadline_at' => '2025-01-03 15:00:00',
 ], ['id' => 2])->execute();
-$db->createCommand()->update('tasks', ['performer_id' => 101], ['id' => 3])->execute();
+$db->createCommand()->update('tasks', ['performer_id' => 101, 'customer_id' => 100], ['id' => 3])->execute();
 $db->createCommand()->insert('task_responses', [
     'task_id' => 2,
     'performer_id' => 101,
@@ -207,4 +213,252 @@ foreach (['tasks/view', 'tasks/view/999', 'user/view', 'user/view/999', 'tasks/v
     throw new RuntimeException('Expected a 404 for ' . $path);
 }
 
-echo "Tasks page smoke test passed.\n";
+$html = $requestPage('tasks/create');
+if (!str_contains($html, 'id="create-task-form"') || !str_contains($html, 'multipart/form-data')
+    || !str_contains($html, 'href="/tasks/create"') || !str_contains($html, 'Уборка')) {
+    throw new RuntimeException('The task creation form or the customer navigation was missing.');
+}
+
+$requestCreate = static function (array $data) use ($app): yii\web\Response {
+    $app->request->setPathInfo('tasks/create');
+    $app->request->setQueryParams([]);
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $app->request->enableCsrfValidation = false;
+    $app->request->setBodyParams(['TaskCreateForm' => $data, 'location' => 'ignored']);
+    $app->response->clear();
+    return $app->handleRequest($app->request);
+};
+
+$before = app\models\Task::find()->count();
+$response = $requestCreate([
+    'title' => 'Коротко', 'description' => 'Мало', 'categoryId' => '999',
+    'budget' => '-5', 'deadline' => '2000-01-01',
+]);
+if ($response->statusCode !== 200 || substr_count($response->data, 'has-error') < 5
+    || app\models\Task::find()->count() !== $before) {
+    throw new RuntimeException('Invalid task data was accepted or errors were missing.');
+}
+
+$valid = [
+    'title' => 'Помочь с уборкой квартиры',
+    'description' => 'Подробное описание уборки квартиры и всех необходимых работ.',
+    'categoryId' => '1', 'budget' => '1200', 'deadline' => date('Y-m-d', strtotime('+2 days')),
+    'city_id' => 999, 'customer_id' => 101, 'status' => 'complete',
+];
+$response = $requestCreate($valid);
+$task = app\models\Task::findOne(['title' => $valid['title']]);
+if ($response->statusCode !== 302 || $task === null
+    || !str_ends_with($response->headers->get('Location'), '/tasks/view/' . $task->id)
+    || (int) $task->customer_id !== 100 || $task->status !== 'new' || $task->city_id !== null
+    || (int) $task->budget !== 1200 || $task->deadline_at !== $valid['deadline'] . ' 00:00:00') {
+    throw new RuntimeException('The created task or the redirect was incorrect.');
+}
+
+$response = $requestCreate(array_replace($valid, ['title' => 'Задание без бюджета', 'budget' => '', 'deadline' => '']));
+$task = app\models\Task::findOne(['title' => 'Задание без бюджета']);
+if ($response->statusCode !== 302 || $task === null || $task->budget !== null || $task->deadline_at !== null) {
+    throw new RuntimeException('Optional fields were not saved correctly.');
+}
+
+$stream = fopen('php://temp', 'w+b');
+fwrite($stream, 'Example attachment');
+rewind($stream);
+$_FILES = ['TaskCreateForm' => [
+    'name' => ['files' => ['example.txt']],
+    'tmp_name' => ['files' => ['']],
+    'tmp_resource' => ['files' => [$stream]],
+    'type' => ['files' => ['text/plain']],
+    'size' => ['files' => [18]],
+    'error' => ['files' => [UPLOAD_ERR_OK]],
+]];
+yii\web\UploadedFile::reset();
+$response = $requestCreate(array_replace($valid, ['title' => 'Задание с приложением']));
+$task = app\models\Task::findOne(['title' => 'Задание с приложением']);
+$file = $task?->files[0] ?? null;
+if ($response->statusCode !== 302 || $file === null || $file->name !== 'example.txt') {
+    throw new RuntimeException('The task attachment was not saved.');
+}
+$path = Yii::getAlias(app\models\TaskFile::STORAGE_DIRECTORY) . DIRECTORY_SEPARATOR . $file->path;
+try {
+    if (file_get_contents($path) !== 'Example attachment') {
+        throw new RuntimeException('Incorrect task attachment contents.');
+    }
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $app->request->setPathInfo('tasks/download');
+    $app->request->setQueryParams(['id' => $file->id]);
+    $app->response->clear();
+    $response = $app->handleRequest($app->request);
+    if ($response->statusCode !== 200 || !str_contains($response->headers->get('Content-Disposition'), 'example.txt')) {
+        throw new RuntimeException('The attachment was not downloadable.');
+    }
+    if (is_resource($response->stream[0])) {
+        fclose($response->stream[0]);
+    }
+} finally {
+    unlink($path);
+    $_FILES = [];
+    yii\web\UploadedFile::reset();
+}
+
+$app->user->login(app\models\AccountIdentity::findIdentity(101));
+$before = app\models\Task::find()->count();
+try {
+    $requestCreate($valid);
+    throw new RuntimeException('The performer was allowed to create tasks.');
+} catch (yii\web\ForbiddenHttpException) {
+    if (app\models\Task::find()->count() !== $before) {
+        throw new RuntimeException('A performer created a task.');
+    }
+}
+$app->user->logout();
+$response = $requestCreate($valid);
+if ($response->statusCode !== 302 || !str_ends_with($response->headers->get('Location'), '/')
+    || app\models\Task::find()->count() !== $before) {
+    throw new RuntimeException('A guest could access task creation.');
+}
+
+// Verify task actions through the same HTTP routes used by the forms and links.
+$db->createCommand()->batchInsert('user_profiles', ['id', 'name'], [
+    [102, 'Второй исполнитель'], [103, 'Третий исполнитель'],
+])->execute();
+$customer = app\models\AccountIdentity::findIdentity(100);
+$firstPerformer = app\models\AccountIdentity::findIdentity(101);
+$secondPerformer = new app\models\AccountIdentity(['id' => 102, 'username' => 'second', 'isPerformer' => true]);
+$thirdPerformer = new app\models\AccountIdentity(['id' => 103, 'username' => 'third', 'isPerformer' => true]);
+
+$requestWorkflow = static function (string $action, array $params = [], ?array $data = null) use ($app): yii\web\Response {
+    $app->request->setPathInfo('tasks/' . $action);
+    $app->request->setQueryParams($params);
+    $_SERVER['REQUEST_METHOD'] = $data === null ? 'GET' : 'POST';
+    $app->request->setBodyParams($data ?? []);
+    $app->response->clear();
+    return $app->handleRequest($app->request);
+};
+$expectForbidden = static function (callable $request): void {
+    try {
+        $request();
+    } catch (yii\web\ForbiddenHttpException) {
+        return;
+    }
+    throw new RuntimeException('An unavailable workflow action was allowed.');
+};
+$taskId = 2;
+$firstResponse = app\models\TaskResponse::findOne(['task_id' => $taskId, 'performer_id' => 101]);
+$app->user->login($firstPerformer);
+$html = $requestWorkflow('view', ['id' => $taskId])->data;
+if (!str_contains($html, '&lt;b&gt;Готов выполнить&lt;/b&gt;') || str_contains($html, 'data-action="act_response"')
+    || str_contains($html, 'Подтвердить')) {
+    throw new RuntimeException('The first performer could not see only their own response.');
+}
+$expectForbidden(fn () => $requestWorkflow('respond', ['id' => $taskId], ['TaskResponseForm' => ['price' => '100']]));
+$expectForbidden(fn () => $requestWorkflow('accept-response', ['id' => $taskId, 'responseId' => $firstResponse->id], []));
+
+$app->user->login($secondPerformer);
+$html = $requestWorkflow('view', ['id' => $taskId])->data;
+if (str_contains($html, 'Отклики на задание') || !str_contains($html, 'data-action="act_response"')) {
+    throw new RuntimeException('Responses were leaked to an unrelated performer or the reply button was missing.');
+}
+$response = $requestWorkflow('respond', ['id' => $taskId], ['TaskResponseForm' => ['price' => '-1']]);
+if ($response->statusCode !== 200 || !str_contains($response->data, 'pop-up--act_response pop-up--open')
+    || !str_contains($response->data, 'has-error')) {
+    throw new RuntimeException('Invalid response did not reopen its form.');
+}
+$response = $requestWorkflow('respond', ['id' => $taskId], ['TaskResponseForm' => ['price' => '750', 'message' => 'Второй отклик']]);
+$secondResponse = app\models\TaskResponse::findOne(['task_id' => $taskId, 'performer_id' => 102]);
+if ($response->statusCode !== 302 || $secondResponse === null || (int) $secondResponse->price !== 750) {
+    throw new RuntimeException('The response was not saved.');
+}
+$html = $requestWorkflow('view', ['id' => $taskId])->data;
+if (!str_contains($html, 'Второй отклик') || str_contains($html, 'Готов выполнить') || str_contains($html, 'Подтвердить')) {
+    throw new RuntimeException('The performer saw another performer’s response.');
+}
+
+$app->user->login($customer);
+$html = $requestWorkflow('view', ['id' => $taskId])->data;
+if (substr_count($html, 'class="response-card"') !== 2 || substr_count($html, 'Подтвердить') !== 2
+    || !str_contains($html, 'Отменить задание')) {
+    throw new RuntimeException('The customer did not see both pending responses and task actions.');
+}
+try {
+    $requestWorkflow('reject-response', ['id' => $taskId, 'responseId' => $firstResponse->id]);
+    throw new RuntimeException('A GET request changed a response.');
+} catch (yii\web\MethodNotAllowedHttpException) {
+    // State-changing routes only accept POST.
+}
+$response = $requestWorkflow('reject-response', ['id' => $taskId, 'responseId' => $firstResponse->id], []);
+$firstResponse->refresh();
+if ($response->statusCode !== 302 || $firstResponse->status !== app\models\TaskResponse::STATUS_REJECTED) {
+    throw new RuntimeException('Rejecting a response did not change its status.');
+}
+$html = $requestWorkflow('view', ['id' => $taskId])->data;
+if (substr_count($html, 'Подтвердить') !== 1 || !str_contains($html, 'Отказано')) {
+    throw new RuntimeException('A rejected response still had decision buttons.');
+}
+$expectForbidden(fn () => $requestWorkflow('accept-response', ['id' => $taskId, 'responseId' => $firstResponse->id], []));
+$response = $requestWorkflow('accept-response', ['id' => $taskId, 'responseId' => $secondResponse->id], []);
+$assignedTask = app\models\Task::findOne($taskId);
+$secondResponse->refresh();
+if ($response->statusCode !== 302 || $assignedTask->status !== 'proceed' || (int) $assignedTask->performer_id !== 102
+    || $secondResponse->status !== app\models\TaskResponse::STATUS_ACCEPTED) {
+    throw new RuntimeException('Accepting a response did not assign the performer.');
+}
+$html = $requestWorkflow('view', ['id' => $taskId])->data;
+if (str_contains($html, 'Подтвердить') || !str_contains($html, 'data-action="completion"')
+    || str_contains($html, 'Отменить задание')) {
+    throw new RuntimeException('The customer had incorrect actions after assignment.');
+}
+$expectForbidden(fn () => $requestWorkflow('cancel', ['id' => $taskId], []));
+$app->user->login($thirdPerformer);
+$expectForbidden(fn () => $requestWorkflow('deny', ['id' => $taskId], []));
+$html = $requestWorkflow('view', ['id' => $taskId])->data;
+if (str_contains($html, 'Отклики на задание') || str_contains($html, 'data-action=')) {
+    throw new RuntimeException('An unrelated performer saw private content or actions.');
+}
+$app->user->login($secondPerformer);
+$html = $requestWorkflow('view', ['id' => $taskId])->data;
+if (!str_contains($html, 'data-action="refusal"') || str_contains($html, 'data-action="completion"')) {
+    throw new RuntimeException('The assigned performer had incorrect actions.');
+}
+$expectForbidden(fn () => $requestWorkflow('complete', ['id' => $taskId], ['TaskCompletionForm' => ['comment' => 'Отлично', 'rating' => 5]]));
+$app->user->login($customer);
+$response = $requestWorkflow('complete', ['id' => $taskId], ['TaskCompletionForm' => ['comment' => '', 'rating' => '6']]);
+if ($response->statusCode !== 200 || !str_contains($response->data, 'pop-up--completion pop-up--open')
+    || !str_contains($response->data, 'has-error')) {
+    throw new RuntimeException('Invalid completion did not reopen its form.');
+}
+$response = $requestWorkflow('complete', ['id' => $taskId], ['TaskCompletionForm' => ['comment' => 'Отличная работа', 'rating' => '5']]);
+$assignedTask->refresh();
+if ($response->statusCode !== 302 || $assignedTask->status !== 'complete' || (int) $assignedTask->completion_rating !== 5
+    || $assignedTask->completion_comment !== 'Отличная работа') {
+    throw new RuntimeException('Completing the task did not save its review and rating.');
+}
+$expectForbidden(fn () => $requestWorkflow('complete', ['id' => $taskId], ['TaskCompletionForm' => ['comment' => 'Повтор', 'rating' => '1']]));
+
+$cancelTask = app\models\Task::findOne(['title' => 'Задание без бюджета']);
+$response = $requestWorkflow('cancel', ['id' => $cancelTask->id], []);
+$cancelTask->refresh();
+if ($response->statusCode !== 302 || $cancelTask->status !== 'cancel') {
+    throw new RuntimeException('The customer could not cancel a new task.');
+}
+
+$refusalTask = app\models\Task::findOne(['title' => 'Задание с приложением']);
+$app->user->login($secondPerformer);
+$requestWorkflow('respond', ['id' => $refusalTask->id], ['TaskResponseForm' => ['price' => '900', 'message' => 'Готов выполнить работу']]);
+$refusalResponse = app\models\TaskResponse::findOne(['task_id' => $refusalTask->id, 'performer_id' => 102]);
+$app->user->login($customer);
+$requestWorkflow('accept-response', ['id' => $refusalTask->id, 'responseId' => $refusalResponse->id], []);
+$expectForbidden(fn () => $requestWorkflow('deny', ['id' => $refusalTask->id], []));
+$app->user->login($secondPerformer);
+$response = $requestWorkflow('deny', ['id' => $refusalTask->id], []);
+$refusalTask->refresh();
+if ($response->statusCode !== 302 || $refusalTask->status !== 'failed') {
+    throw new RuntimeException('The assigned performer could not refuse the task.');
+}
+$expectForbidden(fn () => $requestWorkflow('deny', ['id' => $refusalTask->id], []));
+$app->user->login($customer);
+$html = $requestWorkflow('view', ['id' => $taskId])->data;
+if (!str_contains($html, 'Оценка 2.5 из 5')) {
+    throw new RuntimeException('The refused task did not affect the performer rating.');
+}
+
+echo "Tasks page, creation and workflow smoke test passed.\n";

@@ -14,15 +14,17 @@ $profile = Yii::$app->user->isGuest ? null : UserProfile::findOne(Yii::$app->use
         <?php if ($showNavigation): ?>
         <div class="nav-wrapper">
             <ul class="nav-list">
-                <li class="list-item list-item--active">
+                <li class="list-item<?= Yii::$app->controller->route === 'tasks/index' ? ' list-item--active' : '' ?>">
                     <a href="<?= \yii\helpers\Url::to(['/tasks/index']) ?>" class="link link--nav">Новое</a>
                 </li>
                 <li class="list-item">
                     <a href="#" class="link link--nav" >Мои задания</a>
                 </li>
-                <li class="list-item">
-                    <a href="#" class="link link--nav" >Создать задание</a>
+                <?php if (Yii::$app->user->identity?->isCustomer): ?>
+                <li class="list-item<?= Yii::$app->controller->route === 'tasks/create' ? ' list-item--active' : '' ?>">
+                    <?= Html::a('Создать задание', ['/tasks/create'], ['class' => 'link link--nav']) ?>
                 </li>
+                <?php endif; ?>
                 <li class="list-item">
                     <a href="#" class="link link--nav" >Настройки</a>
                 </li>

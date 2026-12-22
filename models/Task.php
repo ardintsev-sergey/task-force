@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\models;
 
+use taskforce\logic\Task as TaskLogic;
 use yii\db\ActiveQuery;
 use yii\db\ActiveRecord;
 
@@ -18,6 +19,8 @@ use yii\db\ActiveRecord;
  * @property int|null $city_id
  * @property int|null $performer_id
  * @property int|null $customer_id
+ * @property string|null $completion_comment
+ * @property int|null $completion_rating
  * @property string|null $deadline_at
  * @property Category $category
  * @property City|null $city
@@ -31,6 +34,39 @@ class Task extends ActiveRecord
     public static function tableName(): string
     {
         return 'tasks';
+    }
+
+    public function getLogic(): TaskLogic
+    {
+        return new TaskLogic(
+            $this->status,
+            $this->performer_id === null ? null : (int) $this->performer_id,
+            (int) $this->customer_id,
+        );
+    }
+
+    public function isCustomer(User $user): bool
+    {
+        return $this->customer_id !== null && (int) $this->customer_id === (int) $user->id;
+    }
+
+    public function availableActions(User $user): array
+    {
+        $actions = [];
+        foreach ($this->getLogic()->getAvailableActions($this->status, (int) $user->id, $user->isPerformer) as $action) {
+            $name = $action->getInternalName();
+            if ($name === 'act_response' && $this->getResponses()->andWhere(['performer_id' => $user->id])->exists()) {
+                continue;
+            }
+            $actions[$name] = $action;
+        }
+        return $actions;
+    }
+
+    public function canDecideResponse(User $user, TaskResponse $response): bool
+    {
+        return $user->isCustomer && $this->isCustomer($user) && $this->status === TaskLogic::STATUS_NEW
+            && (int) $response->task_id === (int) $this->id && $response->status === TaskResponse::STATUS_PENDING;
     }
 
     public function getCategory(): ActiveQuery

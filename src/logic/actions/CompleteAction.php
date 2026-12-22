@@ -16,6 +16,6 @@ class CompleteAction extends AbstractAction
 
     public function checkRights(?int $performerId, int $clientId, int $userId): bool
     {
-        return $userId === $performerId;
+        return $userId === $clientId;
     }
 }

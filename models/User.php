@@ -14,10 +14,17 @@ class User extends BaseObject implements IdentityInterface
     public string $passwordHash = '';
     public string $authKey = '';
     public string $accessToken = '';
+    public bool $isPerformer = true;
+
+    public function getIsCustomer(): bool
+    {
+        return !$this->isPerformer;
+    }
     private static array $_users = [
         '100' => [
             'id' => '100',
             'username' => 'admin',
+            'isPerformer' => false,
             // password: admin
             'passwordHash' => '$2y$13$gYAywKSkhfZDq9FLNdm7buKnvlRxDexf5xipSMAxQPDUxpaptmZJu',
             'authKey' => 'test100key',
@@ -26,6 +33,7 @@ class User extends BaseObject implements IdentityInterface
         '101' => [
             'id' => '101',
             'username' => 'demo',
+            'isPerformer' => true,
             // password: demo
             'passwordHash' => '$2y$13$alRLq1PGVMlGYwS/Y3iy3ewQns1Z8ol8Iq6Zb5k7ZwEhblA1aL29y',
             'authKey' => 'test101key',
