@@ -15,9 +15,9 @@ use yii\base\Security;
  */
 class LoginForm extends Model
 {
-    public string $username = '';
-    public string $password = '';
-    public bool $rememberMe = true;
+    public mixed $username = '';
+    public mixed $password = '';
+    public mixed $rememberMe = true;
     private User|null $_user = null;
     private bool $_userLoaded = false;
     public function __construct(private readonly Security $security, $config = [])
@@ -33,11 +33,19 @@ class LoginForm extends Model
         return [
             // username and password are both required
             [['username', 'password'], 'required'],
+            [['username', 'password'], 'string'],
+            ['username', 'trim', 'skipOnArray' => true],
+            ['username', 'email', 'on' => 'email'],
             // rememberMe must be a boolean value
             ['rememberMe', 'boolean'],
             // password is validated by validatePassword()
             ['password', 'validatePassword'],
         ];
+    }
+
+    public function attributeLabels(): array
+    {
+        return $this->scenario === 'email' ? ['username' => 'Email', 'password' => 'Пароль'] : [];
     }
 
     /**
@@ -53,7 +61,7 @@ class LoginForm extends Model
             $user = $this->getUser();
 
             if (!$user || !$this->security->validatePassword($this->password, $user->passwordHash)) {
-                $this->addError($attribute, 'Incorrect username or password.');
+                $this->addError($attribute, $this->scenario === 'email' ? 'Неверный email или пароль.' : 'Incorrect username or password.');
             }
         }
     }

@@ -8,11 +8,12 @@ use app\models\City;
 use app\models\RegistrationForm;
 use Yii;
 use yii\helpers\ArrayHelper;
-use yii\web\Controller;
 use yii\web\Response;
 
-class RegistrationController extends Controller
+class RegistrationController extends BaseController
 {
+    protected array $publicActions = ['index'];
+
     public function actionIndex(): Response|string
     {
         if (!Yii::$app->user->isGuest) {

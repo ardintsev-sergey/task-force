@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use app\models\AccountIdentity;
-use app\models\LoginForm;
 use app\models\UserAccount;
 use app\models\UserProfile;
 use yii\db\Connection;
@@ -23,7 +22,7 @@ $app = new Application($config);
 $db = $app->db;
 $db->createCommand('CREATE TABLE cities (id INTEGER PRIMARY KEY, name TEXT)')->execute();
 $db->createCommand()->insert('cities', ['id' => 1, 'name' => 'Абакан'])->execute();
-$db->createCommand('CREATE TABLE user_profiles (id INTEGER PRIMARY KEY, name TEXT, city_id INTEGER)')->execute();
+$db->createCommand('CREATE TABLE user_profiles (id INTEGER PRIMARY KEY, name TEXT, city_id INTEGER, avatar TEXT)')->execute();
 $db->createCommand()->insert('user_profiles', ['id' => 101, 'name' => 'Демонстрационный профиль'])->execute();
 
 require __DIR__ . '/../migrations/m261214_020000_create_user_accounts.php';
@@ -115,16 +114,61 @@ if ($response->statusCode !== 302 || $customer === null || (bool) $customer->is_
     throw new RuntimeException('The unchecked performer flag was not saved.');
 }
 
-$login = Yii::createObject(LoginForm::class);
-$login->username = 'EXAMPLE@SAMPLE.INVALID';
-$login->password = $valid['password'];
-if (!$login->login() || (int) $app->user->id !== $account->id) {
-    throw new RuntimeException('The registered user could not log in with the saved credentials.');
+$requestRoute = static function (string $path, ?array $data = null, bool $ajax = false) use ($app): Response {
+    $app->request->setPathInfo($path);
+    $_SERVER['REQUEST_METHOD'] = $data === null ? 'GET' : 'POST';
+    $app->request->setBodyParams($data ?? []);
+    $headers = $app->request->getHeaders();
+    $headers->remove('X-Requested-With');
+    if ($ajax) {
+        $headers->set('X-Requested-With', 'XMLHttpRequest');
+    }
+    $app->response->clear();
+    return $app->handleRequest($app->request);
+};
+
+foreach (['tasks', 'tasks/view/1', 'user/view/101', 'site/about'] as $path) {
+    $response = $requestRoute($path);
+    if ($response->statusCode !== 302 || !str_ends_with($response->headers->get('Location'), '/')) {
+        throw new RuntimeException('Guest access was not blocked for ' . $path);
+    }
+}
+$response = $requestRoute('');
+if ($response->statusCode !== 200 || !str_contains($response->data, 'id="login-form"')
+    || !str_contains($response->data, 'class="landing"')) {
+    throw new RuntimeException('The landing page did not render the login form.');
 }
 
+$response = $requestRoute('site/login', ['LoginForm' => ['username' => 'invalid-email', 'password' => '']], true);
+if (empty($response->data['errors']['loginform-username']) || empty($response->data['errors']['loginform-password'])) {
+    throw new RuntimeException('Invalid email and empty password were not reported by AJAX.');
+}
+$credentials = ['username' => 'EXAMPLE@SAMPLE.INVALID', 'password' => $valid['password']];
+$response = $requestRoute('site/login', ['LoginForm' => array_replace($credentials, ['password' => 'wrong'])], true);
+if (empty($response->data['errors']['loginform-password']) || !$app->user->isGuest) {
+    throw new RuntimeException('Invalid credentials were accepted or no AJAX errors were returned.');
+}
+$response = $requestRoute('site/login', ['LoginForm' => $credentials], true);
+if ($response->data['redirect'] !== '/tasks' || (int) $app->user->id !== $account->id) {
+    throw new RuntimeException('The registered user could not log in with the saved credentials.');
+}
+$response = $requestRoute('');
+if ($response->statusCode !== 302 || !str_ends_with($response->headers->get('Location'), '/tasks')) {
+    throw new RuntimeException('The authenticated home page did not redirect to tasks.');
+}
+$response = $requestRoute('site/about');
+if (!str_contains($response->data, 'Новый исполнитель') || !str_contains($response->data, 'data-method="post"')) {
+    throw new RuntimeException('The user name or logout link was missing.');
+}
+$app->request->setPathInfo('registration');
 $response = $requestRegistration(array_replace($valid, ['email' => 'third@sample.invalid']));
 if ($response->statusCode !== 302 || UserAccount::find()->count() != 2 || AccountIdentity::findIdentity(100) === null) {
     throw new RuntimeException('The guest-only restriction or the demo identity did not work.');
 }
 
-echo "Registration smoke test passed.\n";
+$response = $requestRoute('site/logout', []);
+if ($response->statusCode !== 302 || !$app->user->isGuest) {
+    throw new RuntimeException('Logout did not end the authenticated session.');
+}
+
+echo "Registration and authentication smoke test passed.\n";

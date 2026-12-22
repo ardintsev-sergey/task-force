@@ -6,10 +6,9 @@ namespace app\controllers;
 
 use app\models\UserProfile;
 use taskforce\logic\Task as TaskLogic;
-use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 
-class UserController extends Controller
+class UserController extends BaseController
 {
     public function actionView(mixed $id = null): string
     {

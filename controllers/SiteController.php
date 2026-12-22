@@ -8,16 +8,18 @@ use Yii;
 use app\models\ContactForm;
 use app\models\LoginForm;
 use yii\captcha\CaptchaAction;
-use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
 use yii\base\Security;
 use yii\mail\MailerInterface;
-use yii\web\Controller;
 use yii\web\ErrorAction;
 use yii\web\Response;
+use yii\helpers\Html;
+use yii\helpers\Url;
 
-class SiteController extends Controller
+class SiteController extends BaseController
 {
+    protected array $publicActions = ['index', 'login'];
+
     public function __construct(
         $id,
         $module,
@@ -33,25 +35,14 @@ class SiteController extends Controller
      */
     public function behaviors(): array
     {
-        return [
-            'access' => [
-                'class' => AccessControl::class,
-                'only' => ['logout'],
-                'rules' => [
-                    [
-                        'actions' => ['logout'],
-                        'allow' => true,
-                        'roles' => ['@'],
-                    ],
-                ],
-            ],
+        return array_merge(parent::behaviors(), [
             'verbs' => [
                 'class' => VerbFilter::class,
                 'actions' => [
                     'logout' => ['post'],
                 ],
             ],
-        ];
+        ]);
     }
 
     /**
@@ -74,11 +65,15 @@ class SiteController extends Controller
     /**
      * Displays homepage.
      *
-     * @return string
+     * @return Response|string
      */
-    public function actionIndex(): string
+    public function actionIndex(): Response|string
     {
-        return $this->render('index');
+        if (!Yii::$app->user->isGuest) {
+            return $this->redirect(['/tasks/index']);
+        }
+
+        return $this->renderLanding(new LoginForm($this->security, ['scenario' => 'email']));
     }
 
     /**
@@ -89,18 +84,40 @@ class SiteController extends Controller
     public function actionLogin(): Response|string
     {
         if (!Yii::$app->user->isGuest) {
-            return $this->goHome();
+            return $this->request->isAjax
+                ? $this->asJson(['redirect' => Url::to(['/tasks/index'])])
+                : $this->redirect(['/tasks/index']);
         }
 
-        $model = new LoginForm($this->security);
+        $model = new LoginForm($this->security, ['scenario' => 'email']);
+        if ($this->request->isPost) {
+            $model->load($this->request->post());
+            if ($model->login()) {
+                return $this->request->isAjax
+                    ? $this->asJson(['redirect' => Url::to(['/tasks/index'])])
+                    : $this->redirect(['/tasks/index']);
+            }
 
-        if ($model->load($this->request->post()) && $model->login()) {
-            return $this->goBack();
+            if ($this->request->isAjax) {
+                $errors = [];
+                foreach ($model->getErrors() as $attribute => $messages) {
+                    $errors[Html::getInputId($model, $attribute)] = $messages;
+                }
+                return $this->asJson(['errors' => $errors]);
+            }
         }
 
         $model->password = '';
+        if (!is_string($model->username)) {
+            $model->username = '';
+        }
+        return $this->renderLanding($model, true);
+    }
 
-        return $this->render('login', ['model' => $model]);
+    private function renderLanding(LoginForm $model, bool $openLogin = false): string
+    {
+        $this->layout = 'landing';
+        return $this->render('landing', ['model' => $model, 'openLogin' => $openLogin]);
     }
 
     /**

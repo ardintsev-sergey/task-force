@@ -1,4 +1,11 @@
-<?php /** @var bool $showNavigation */ ?>
+<?php
+/** @var bool $showNavigation */
+use app\models\UserProfile;
+use yii\helpers\Html;
+use yii\helpers\Url;
+
+$profile = Yii::$app->user->isGuest ? null : UserProfile::findOne(Yii::$app->user->id);
+?>
 <header class="page-header">
     <nav class="main-nav">
         <a href="<?= Yii::$app->homeUrl ?>" class="header-logo">
@@ -26,10 +33,10 @@
     <?php if ($showNavigation): ?>
     <div class="user-block">
         <a href="#">
-            <img class="user-photo" src="<?= Yii::getAlias('@web') ?>/img/man-glasses.png" width="55" height="55" alt="Аватар">
+            <img class="user-photo" src="<?= Html::encode(Url::to($profile?->getAvatarUrl() ?? '@web/img/user-photo.png')) ?>" width="55" height="55" alt="Аватар">
         </a>
         <div class="user-menu">
-            <p class="user-name">Василий</p>
+            <p class="user-name"><?= Html::encode($profile?->name ?? Yii::$app->user->identity?->username ?? '') ?></p>
             <div class="popup-head">
                 <ul class="popup-menu">
                     <li class="menu-item">
@@ -39,7 +46,7 @@
                         <a href="#" class="link">Связаться с нами</a>
                     </li>
                     <li class="menu-item">
-                        <a href="#" class="link">Выход из системы</a>
+                        <?= Html::a('Выход из системы', ['/site/logout'], ['class' => 'link', 'data-method' => 'post']) ?>
                     </li>
 
                 </ul>

@@ -2584,3 +2584,17 @@ footer {
 .has-error div {
   color: #FF116E; }
 /*# sourceMappingURL=style.css.map */
+
+#login-form .form-group {
+  margin-bottom: 12px;
+}
+
+#login-form .help-block,
+#login-request-error {
+  color: #b42318;
+  font-size: 13px;
+}
+
+#login-form .has-error input {
+  border-color: #b42318;
+}

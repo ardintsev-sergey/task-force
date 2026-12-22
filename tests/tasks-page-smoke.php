@@ -32,6 +32,21 @@ $db->createCommand()->batchInsert('tasks', [
     [4, 'Скрытое отменённое задание', 'Описание', 'cancel', '2025-01-04 12:00:00', 400, 1, 1],
 ])->execute();
 
+require __DIR__ . '/../migrations/m261214_000000_add_performer_id_to_tasks.php';
+$migration = new m261214_000000_add_performer_id_to_tasks(['db' => $db]);
+if ($migration->up() === false) {
+    throw new RuntimeException('Could not migrate the existing tasks table.');
+}
+
+require __DIR__ . '/../migrations/m261214_010000_add_task_view_data.php';
+$migration = new m261214_010000_add_task_view_data(['db' => $db]);
+if ($migration->up() === false) {
+    throw new RuntimeException('Could not add task details to the existing tasks table.');
+}
+
+$app->user->enableSession = false;
+$app->user->login(app\models\AccountIdentity::findIdentity(100));
+
 $response = $app->handleRequest($app->request);
 $html = $response->data;
 $newest = strpos($html, 'Самое новое задание');
@@ -50,18 +65,6 @@ if (
     || substr_count($html, 'href="/tasks/view/2"') !== 2
 ) {
     throw new RuntimeException('Tasks page did not render the expected new tasks in descending date order.');
-}
-
-require __DIR__ . '/../migrations/m261214_000000_add_performer_id_to_tasks.php';
-$migration = new m261214_000000_add_performer_id_to_tasks(['db' => $db]);
-if ($migration->up() === false) {
-    throw new RuntimeException('Could not migrate the existing tasks table.');
-}
-
-require __DIR__ . '/../migrations/m261214_010000_add_task_view_data.php';
-$migration = new m261214_010000_add_task_view_data(['db' => $db]);
-if ($migration->up() === false) {
-    throw new RuntimeException('Could not add task details to the existing tasks table.');
 }
 
 $db->createCommand()->batchInsert('categories', ['id', 'name', 'icon'], [

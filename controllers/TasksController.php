@@ -9,10 +9,9 @@ use app\models\Task;
 use app\models\TaskFilterForm;
 use taskforce\logic\Task as TaskLogic;
 use yii\helpers\ArrayHelper;
-use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 
-class TasksController extends Controller
+class TasksController extends BaseController
 {
     public function actionView(mixed $id = null): string
     {
